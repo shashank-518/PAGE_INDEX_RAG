@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Evolution: Old vs New</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c14;
+    --surface: #0e1420;
+    --surface2: #141c2e;
+    --old-accent: #f97316;
+    --old-dim: rgba(249,115,22,0.12);
+    --new-accent: #38bdf8;
+    --new-dim: rgba(56,189,248,0.12);
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --divider: #1e2d45;
+    --vs-bg: #111827;
+  }
+
+  body {
+    background: var(--bg);
+    font-family: 'Syne', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 24px 64px;
+    overflow-x: hidden;
+  }
+
+  /* noise overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; width: 100%; max-width: 1100px; }
+
+  /* HEADER */
+  header { text-align: center; margin-bottom: 56px; }
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  h1 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 800; line-height: 1.1; }
+  h1 span.old { color: var(--old-accent); }
+  h1 span.new { color: var(--new-accent); }
+  .subtitle {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 400;
+  }
+
+  /* COLUMNS */
+  .columns {
+    display: grid;
+    grid-template-columns: 1fr 80px 1fr;
+    gap: 0;
+    align-items: start;
+  }
+
+  .col { display: flex; flex-direction: column; gap: 0; }
+
+  .col-header {
+    border-radius: 12px 12px 0 0;
+    padding: 18px 24px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .col-header .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .old .col-header { background: var(--old-dim); color: var(--old-accent); border: 1px solid rgba(249,115,22,0.25); border-bottom: none; }
+  .new .col-header { background: var(--new-dim); color: var(--new-accent); border: 1px solid rgba(56,189,248,0.25); border-bottom: none; }
+  .old .col-header .dot { background: var(--old-accent); }
+  .new .col-header .dot { background: var(--new-accent); }
+
+  /* DIAGRAM BOX */
+  .diagram-box {
+    padding: 28px 20px;
+    border-left: 1px solid;
+    border-right: 1px solid;
+  }
+  .old .diagram-box { background: var(--surface); border-color: rgba(249,115,22,0.2); }
+  .new .diagram-box { background: var(--surface); border-color: rgba(56,189,248,0.2); }
+
+  /* OLD RAG DIAGRAM */
+  .flow { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .flow-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .fnode {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    text-align: center;
+    border: 1px solid var(--divider);
+    min-width: 72px;
+  }
+  .fnode.accent-old { border-color: rgba(249,115,22,0.4); color: var(--old-accent); }
+  .fnode.accent-new { border-color: rgba(56,189,248,0.4); color: var(--new-accent); }
+  .arrow { color: var(--muted); font-size: 14px; }
+  .arrow-down { color: var(--muted); font-size: 14px; margin: 2px 0; }
+
+  /* NEW RAG DIAGRAM - tree */
+  .tree-container { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .tree-row { display: flex; gap: 8px; align-items: center; justify-content: center; }
+  .tnode {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--surface2);
+    border: 1.5px solid var(--divider);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-family: 'DM Mono', monospace; color: var(--muted);
+  }
+  .tnode.active { border-color: var(--new-accent); color: var(--new-accent); background: var(--new-dim); }
+  .tnode.selected { border-color: var(--new-accent); background: var(--new-accent); color: var(--bg); }
+  .connector-line { width: 1px; height: 12px; background: var(--divider); margin: 0 auto; }
+
+  /* DIFF TABLE */
+  .diff-section {
+    border-left: 1px solid;
+    border-right: 1px solid;
+  }
+  .old .diff-section { border-color: rgba(249,115,22,0.2); }
+  .new .diff-section { border-color: rgba(56,189,248,0.2); }
+
+  .diff-row {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--divider);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .diff-row:last-child { border-bottom: none; }
+  .diff-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .diff-value {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .old .diff-value { color: var(--old-accent); }
+  .new .diff-value { color: var(--new-accent); }
+
+  .col-footer {
+    border-radius: 0 0 12px 12px;
+    padding: 14px 20px;
+    font-size: 12px;
+    text-align: center;
+    border: 1px solid;
+    border-top: none;
+  }
+  .old .col-footer { background: var(--old-dim); border-color: rgba(249,115,22,0.2); color: var(--old-accent); }
+  .new .col-footer { background: var(--new-dim); border-color: rgba(56,189,248,0.2); color: var(--new-accent); }
+
+  /* VS DIVIDER */
+  .vs-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-top: 60px;
+    gap: 0;
+    position: relative;
+  }
+  .vs-line { width: 1px; flex: 1; background: linear-gradient(to bottom, transparent, var(--divider), transparent); }
+  .vs-badge {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: var(--vs-bg);
+    border: 1px solid var(--divider);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+    margin: 8px 0;
+  }
+
+  /* BOTTOM SUMMARY */
+  .summary {
+    margin-top: 32px;
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    padding: 28px 32px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .summary-item { display: flex; flex-direction: column; gap: 6px; }
+  .summary-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .summary-text { font-size: 13px; line-height: 1.6; color: #94a3b8; }
+  .summary-text strong { color: var(--text); font-weight: 600; }
+
+  .tag {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    margin-right: 4px;
+    margin-bottom: 4px;
+  }
+  .tag.old-tag { background: var(--old-dim); color: var(--old-accent); border: 1px solid rgba(249,115,22,0.3); }
+  .tag.new-tag { background: var(--new-dim); color: var(--new-accent); border: 1px solid rgba(56,189,248,0.3); }
+
+  /* CODE SECTION */
+  .code-section {
+    margin-top: 32px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(56,189,248,0.2);
+  }
+  .code-header {
+    background: var(--surface2);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--divider);
+  }
+  .code-title { display: flex; align-items: center; gap: 8px; }
+  .code-dot { width: 12px; height: 12px; border-radius: 50%; }
+  .code-dot.red { background: #ef4444; }
+  .code-dot.yellow { background: #f59e0b; }
+  .code-dot.green { background: #22c55e; }
+  .code-filename {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: 8px;
+  }
+  .code-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: var(--new-dim);
+    color: var(--new-accent);
+    border: 1px solid rgba(56,189,248,0.3);
+    letter-spacing: 0.05em;
+  }
+  .code-block {
+    background: #090e1a;
+    padding: 28px 28px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.8;
+    overflow-x: auto;
+    color: #94a3b8;
+  }
+  .code-block .c { color: #334155; font-style: italic; }
+  .code-block .kw { color: #c084fc; }
+  .code-block .s { color: #86efac; }
+  .code-block .v { color: #93c5fd; }
+  .code-block .fn { color: #fcd34d; }
+  .code-block .n { color: #fb923c; }
+  .code-block .op { color: #e2e8f0; }
+  .code-block .p { color: var(--new-accent); }
+
+  .steps-row {
+    background: var(--surface);
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid var(--divider);
+    flex-wrap: wrap;
+  }
+  .step-card {
+    flex: 1;
+    min-width: 140px;
+    background: var(--surface2);
+    border: 1px solid var(--divider);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .step-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .new-num { color: var(--new-accent); }
+  .step-text { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+  .step-text strong { color: var(--text); }
+  .step-arrow { color: var(--muted); font-size: 18px; flex-shrink: 0; }
+
+  @media (max-width: 700px) {
+    .columns { grid-template-columns: 1fr; }
+    .vs-col { flex-direction: row; padding-top: 0; padding: 12px 0; }
+    .vs-line { height: 1px; width: auto; flex: 1; background: linear-gradient(to right, transparent, var(--divider), transparent); }
+    .summary { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="eyebrow">Retrieval-Augmented Generation</div>
+    <h1><span class="old">Old RAG</span> vs <span class="new">New RAG</span></h1>
+    <p class="subtitle">How document retrieval for LLMs has evolved</p>
+  </header>
+
+  <div class="columns">
+
+    <!-- OLD RAG -->
+    <div class="col old">
+      <div class="col-header">
+        <div class="dot"></div>
+        Traditional RAG
+      </div>
+
+      <div class="diagram-box">
+        <div class="flow">
+          <div class="flow-row">
+            <div class="fnode">📁 Data</div>
+            <div class="arrow">→</div>
+            <div class="fnode">Chunking</div>
+            <div class="arrow">→</div>
+            <div class="fnode">Embeddings</div>
+          </div>
+          <div class="arrow-down">↓</div>
+          <div class="flow-row">
+            <div class="fnode accent-old">Vector Store</div>
+          </div>
+          <div class="flow-row" style="gap:3px; font-size:10px; color:var(--muted); font-family:'DM Mono',monospace;">
+            <span>↑ relevant context</span>&nbsp;&nbsp;<span>↓ prompt embedding</span>
+          </div>
+          <div class="flow-row">
+            <div class="fnode">❓ Query</div>
+            <div class="arrow">→</div>
+            <div class="fnode">Prompt + Context</div>
+            <div class="arrow">→</div>
+            <div class="fnode">LLM</div>
+            <div class="arrow">→</div>
+            <div class="fnode accent-old">Response</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diff-section">
+        <div class="diff-row">
+          <div class="diff-label">Retrieval Method</div>
+          <div class="diff-value">Flat vector similarity search</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Structure</div>
+          <div class="diff-value">Flat chunks in a vector store</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Reasoning</div>
+          <div class="diff-value">Single-step — one retrieval pass</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Context Awareness</div>
+          <div class="diff-value">Low — no document hierarchy</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Accuracy</div>
+          <div class="diff-value">Can miss relevant chunks or retrieve noisy results</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Speed</div>
+          <div class="diff-value">Fast — direct kNN lookup</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Best For</div>
+          <div class="diff-value">Simple Q&A on small, clean corpora</div>
+        </div>
+      </div>
+
+      <div class="col-footer">
+        <span class="tag old-tag">Chunking</span>
+        <span class="tag old-tag">Embedding</span>
+        <span class="tag old-tag">Vector DB</span>
+        <span class="tag old-tag">kNN Search</span>
+      </div>
+    </div>
+
+    <!-- VS -->
+    <div class="vs-col">
+      <div class="vs-line"></div>
+      <div class="vs-badge">VS</div>
+      <div class="vs-line"></div>
+    </div>
+
+    <!-- NEW RAG -->
+    <div class="col new">
+      <div class="col-header">
+        <div class="dot"></div>
+        PageIndex RAG
+      </div>
+
+      <div class="diagram-box">
+        <div class="flow">
+          <div class="flow-row">
+            <div class="fnode">📄 Document</div>
+            <div class="arrow">→</div>
+            <div class="fnode accent-new">Tree Index</div>
+          </div>
+          <div class="arrow-down">↓</div>
+          <!-- tree visual -->
+          <div class="tree-container" style="margin: 4px 0 8px;">
+            <div class="tree-row"><div class="tnode active">R</div></div>
+            <div class="connector-line"></div>
+            <div class="tree-row">
+              <div class="tnode active">A</div>
+              <div style="width:24px"></div>
+              <div class="tnode">B</div>
+            </div>
+            <div style="display:flex;gap:40px;">
+              <div class="connector-line"></div>
+              <div style="width:1px;height:12px;"></div>
+            </div>
+            <div class="tree-row">
+              <div class="tnode">c</div>
+              <div class="tnode selected">✓</div>
+              <div class="tnode">e</div>
+              <div class="tnode">f</div>
+            </div>
+          </div>
+          <div class="flow-row" style="font-size:10px; color:var(--muted); font-family:'DM Mono',monospace;">
+            LLM traverses tree with query
+          </div>
+          <div class="arrow-down">↓</div>
+          <div class="flow-row">
+            <div class="fnode">❓ Query</div>
+            <div class="arrow">→</div>
+            <div class="fnode accent-new">LLM Reasoning</div>
+            <div class="arrow">→</div>
+            <div class="fnode accent-new">Answer</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diff-section">
+        <div class="diff-row">
+          <div class="diff-label">Retrieval Method</div>
+          <div class="diff-value">LLM-guided tree traversal</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Structure</div>
+          <div class="diff-value">Hierarchical tree index per document</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Reasoning</div>
+          <div class="diff-value">Multi-step — LLM reasons at each node</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Context Awareness</div>
+          <div class="diff-value">High — preserves document structure</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Accuracy</div>
+          <div class="diff-value">Higher — navigates to the exact relevant page</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Speed</div>
+          <div class="diff-value">Slightly slower — multi-hop LLM calls</div>
+        </div>
+        <div class="diff-row">
+          <div class="diff-label">Best For</div>
+          <div class="diff-value">Long documents, complex queries, PDFs/reports</div>
+        </div>
+      </div>
+
+      <div class="col-footer">
+        <span class="tag new-tag">Tree Index</span>
+        <span class="tag new-tag">LLM Reasoning</span>
+        <span class="tag new-tag">Page-level</span>
+        <span class="tag new-tag">Multi-hop</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CODE SECTION -->
+  <div class="code-section">
+    <div class="code-header">
+      <div class="code-title">
+        <span class="code-dot red"></span>
+        <span class="code-dot yellow"></span>
+        <span class="code-dot green"></span>
+        <span class="code-filename">pageindex_demo.py</span>
+      </div>
+      <div class="code-badge">PageIndex RAG — Live Example</div>
+    </div>
+    <pre class="code-block"><span class="c"># 🔑 Step 1: Setup</span>
+<span class="v">YOUR_API_KEY</span> <span class="op">=</span> <span class="s">"YOUR_API_KEY"</span>
+
+<span class="kw">from</span> pageindex <span class="kw">import</span> PageIndexClient
+<span class="kw">import</span> time
+
+<span class="v">pi_client</span> <span class="op">=</span> PageIndexClient(<span class="p">api_key</span><span class="op">=</span><span class="v">YOUR_API_KEY</span>)
+
+<span class="c"># 📄 Step 2: Submit document → builds the Tree Index</span>
+<span class="v">result</span> <span class="op">=</span> <span class="v">pi_client</span>.submit_document(<span class="s">"NewsSumm.pdf"</span>)
+<span class="v">doc_id</span> <span class="op">=</span> <span class="v">result</span>[<span class="s">"doc_id"</span>]
+<span class="fn">print</span>(<span class="v">doc_id</span>)
+
+<span class="c"># ⏳ Step 3: Poll until the tree index is ready</span>
+<span class="kw">while</span> <span class="kw">True</span>:
+    <span class="v">status</span> <span class="op">=</span> <span class="v">pi_client</span>.get_document(<span class="v">doc_id</span>)[<span class="s">"status"</span>]
+    <span class="fn">print</span>(<span class="s">"Current status:"</span>, <span class="v">status</span>)
+
+    <span class="kw">if</span> <span class="v">status</span> <span class="op">==</span> <span class="s">"completed"</span>:
+        <span class="fn">print</span>(<span class="s">"File processing completed ✅"</span>)
+        <span class="kw">break</span>
+
+    time.sleep(<span class="n">5</span>)
+
+<span class="c"># 🤖 Step 4: Query — LLM traverses the tree to find the answer</span>
+<span class="v">response</span> <span class="op">=</span> <span class="v">pi_client</span>.chat_completions(
+    <span class="p">messages</span><span class="op">=</span>[{<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: <span class="s">"Linguistic uniqueness"</span>}],
+    <span class="p">doc_id</span><span class="op">=</span><span class="v">doc_id</span>
+)
+
+<span class="fn">print</span>(<span class="v">response</span>[<span class="s">"choices"</span>][<span class="n">0</span>][<span class="s">"message"</span>][<span class="s">"content"</span>])</pre>
+
+    <div class="steps-row">
+      <div class="step-card">
+        <div class="step-num new-num">01</div>
+        <div class="step-text"><strong>Submit PDF</strong><br>Document is parsed and indexed as a tree</div>
+      </div>
+      <div class="step-arrow">→</div>
+      <div class="step-card">
+        <div class="step-num new-num">02</div>
+        <div class="step-text"><strong>Poll Status</strong><br>Wait for tree indexing to complete</div>
+      </div>
+      <div class="step-arrow">→</div>
+      <div class="step-card">
+        <div class="step-num new-num">03</div>
+        <div class="step-text"><strong>Chat Query</strong><br>LLM traverses tree, returns precise answer</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="summary">
+    <div class="summary-item">
+      <div class="summary-label">Key Insight</div>
+      <div class="summary-text">
+        Old RAG treats documents as <strong>bags of chunks</strong> and finds the closest ones by vector distance. New RAG treats documents as <strong>structured trees</strong> and uses the LLM itself to navigate to the right answer.
+      </div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-label">When to Use Which</div>
+      <div class="summary-text">
+        Use <strong style="color:var(--old-accent)">Traditional RAG</strong> for speed and simplicity on small datasets. Use <strong style="color:var(--new-accent)">PageIndex RAG</strong> when accuracy matters on long, structured documents like research papers, manuals, or legal docs.
+      </div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-label">Core Difference</div>
+      <div class="summary-text">
+        Traditional RAG: <strong>embed → search → retrieve</strong><br>
+        PageIndex RAG: <strong>index as tree → LLM traverses → pinpoint answer</strong>
+      </div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-label">Trade-off</div>
+      <div class="summary-text">
+        PageIndex sacrifices a bit of <strong>speed</strong> for significantly better <strong>precision and context-awareness</strong> — especially valuable when your documents have chapters, sections, or pages that matter structurally.
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
